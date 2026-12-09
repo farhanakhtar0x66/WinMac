@@ -1,17 +1,14 @@
-//! Streamed textures' functions that name memory, by build: the title
+//! Streamed textures' functions that name memory: the title
 //! functions `apps/winmac` `mips.rs` replaces whole (each with its first
 //! instructions, compared before the replacement's jump is written), the
 //! title functions the replacements call and the title's globals they
-//! read. Offsets are for one exact executable. What each function does
-//! is said at the replacements.
+//! read. What each function does is said at the replacements.
 
 use crate::hooks::Function;
 
 /// The replaced functions.
 #[derive(Debug, Clone, Copy)]
 pub struct Mips {
-    /// BLAKE3 of the original executable, hex.
-    pub blake3: &'static str,
     /// `tex_mip_residency_update_q(job) -> issued seq`, with what only it
     /// calls (`tex_mip_commit_levels_q`, `tex_mip_create_texture_fresh_range_q`,
     /// `tex_mip_drop_levels_q`, `tex_mip_free_fresh_range_q` from the drop).
@@ -258,8 +255,7 @@ pub struct Globals {
     pub files: usize,
 }
 
-const MIPS: &[Mips] = &[Mips {
-    blake3: "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93",
+const MIPS: Mips = Mips {
     // push r15, r14, r13, r12.
     residency_update: Function { rva: 0x12_2CE0, entry: &[0x41, 0x57, 0x41, 0x56, 0x41, 0x55, 0x41, 0x54], rip_relative: &[] },
     // push r14, rsi, rdi, rbx; sub rsp, 28h.
@@ -446,9 +442,10 @@ const MIPS: &[Mips] = &[Mips {
         default_view: 0x999_E9E0,
         files: 0x929_CF20,
     },
-}];
+};
 
-/// The table of the build with this BLAKE3 hash, if we have one for it.
-pub fn mips(blake3_hex: &str) -> Option<&'static Mips> {
-    MIPS.iter().find(|m| m.blake3.eq_ignore_ascii_case(blake3_hex))
+/// The table. Its functions' first instructions are compared before anything is written, so it is used
+/// only where the executable matches it.
+pub fn mips() -> &'static Mips {
+    &MIPS
 }

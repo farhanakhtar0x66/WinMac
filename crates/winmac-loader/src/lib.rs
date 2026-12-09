@@ -32,11 +32,8 @@ pub mod relocate;
 #[cfg(windows)]
 mod replay;
 pub mod map_budget;
-pub mod map_evict;
 pub mod masked;
-pub mod pool_watch;
 pub mod probe_guard;
-pub mod srl_slice;
 pub mod stream_budget;
 pub mod time_step;
 pub mod wide;
@@ -44,9 +41,7 @@ pub mod wide;
 mod patch;
 pub mod prepare;
 pub(crate) mod publish;
-pub mod resolution;
 pub mod resolve;
-pub mod upscaler_patch;
 #[cfg(windows)]
 mod stacks;
 #[cfg(windows)]
@@ -61,6 +56,8 @@ mod clzero;
 pub use clzero::translate_clear_loops;
 #[cfg(windows)]
 mod insertq;
+#[cfg(windows)]
+pub mod amd_sites;
 #[cfg(windows)]
 pub use insertq::translate_insertq;
 #[cfg(windows)]

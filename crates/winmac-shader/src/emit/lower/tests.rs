@@ -1457,7 +1457,7 @@ fn a_read_after_another_lanes_write_syncs_in_a_split_wave() {
 
 #[test]
 fn a_divergent_write_syncs_at_the_join_before_the_read() {
-    // 34d88edf583f3778's shape: lanes with v0 = 0 write, all read.
+    // A shape seen in a title program: lanes with v0 = 0 write, all read.
     let mut w = vec![V_LSHLREV_V1_2_V0, SAVE_EXEC, CMPX_V0_EQ_0, skip(2)];
     w.extend(DS_WRITE_V1_V0);
     w.push(RESTORE_EXEC);

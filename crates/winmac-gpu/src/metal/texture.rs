@@ -299,8 +299,7 @@ static RESET_UNTIL: AtomicU64 = AtomicU64::new(0);
 /// some frames past the GPU's last use.
 const RESET_FRAMES: u64 = 120;
 
-/// The title's frame reset begins (`winmac_hle::settings::scale`
-/// `resetting`, from the detour of the reset's first callback): the render
+/// The title's frame reset begins (through `crate::live::frame_reset_begins`, which nothing calls at present): the render
 /// targets whose resources it releases from here on are the old ones it is
 /// about to make again.
 pub(crate) fn frame_reset_begins() {

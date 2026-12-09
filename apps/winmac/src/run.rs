@@ -58,7 +58,7 @@ pub fn run(
         // macOS port: off under Rosetta unless WINMAC_LOW_GUARDS=1. With the guards in
         // place, a later address-limited allocation has made Wine search for free space
         // for minutes while it held its virtual-memory lock (three stalled runs on
-        // 26 November, watchdog at +0x23cf683); the start-up failure the guards fix on
+        // 26 November, the title's watchdog); the start-up failure the guards fix on
         // Windows has not been seen here.
         let low_guards = match std::env::var("WINMAC_LOW_GUARDS").as_deref() {
             Ok("1") => true,
@@ -75,17 +75,9 @@ pub fn run(
     winmac_hle::modules::fidelityfx::use_host_dir(cfg.fidelityfx_dir.as_deref());
     let original = std::fs::read(exe).with_context(|| format!("reading {}", exe.display()))?;
     let prepared = winmac_loader::prepare(&original)?;
-    let hash = prepared.original_hash.to_hex();
     let title_dir = exe.parent().unwrap_or(Path::new("."));
-    let known = winmac_game::identify(&hash);
-    match known {
-        Some(build) => {
-            println!("build          {} ({hash})", build.label);
-            if execute {
-                check_startup_archive(&title_dir.join(build.startup_archive))?;
-            }
-        }
-        None => println!("build          unknown ({hash})"),
+    if execute {
+        check_startup_archive(&title_dir.join(winmac_game::KNOWN_BUILD.startup_archive))?;
     }
     // Rosetta cannot resume these when they fault partway.
     let masked = winmac_loader::masked::masked_stores(&prepared.info, &original);
@@ -105,17 +97,7 @@ pub fn run(
     // The file's bytes (the exe's size, 114 MB) are kept only to patch the
     // masked stores after the mapping.
     let needs_patch = winmac_gpu::stores_need_patching();
-    let mut requested = std::env::var("WINMAC_PATCH_MASKED").ok();
-    // Rosetta can also fault midway through plain 256-bit vector stores in
-    // a few loops. Their offsets are specific to Series 1.0.2.1, so
-    // they are added here only for that build, and an explicit
-    // `WINMAC_PATCH_MASKED` always wins.
-    if needs_patch
-        && requested.is_none()
-        && hash.as_str() == "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93"
-    {
-        requested = Some("all,1e09b31,1e09b37,259509f,25950a5,1e759f0,1e759f7,1e759fe,1e75a05".into());
-    }
+    let requested = std::env::var("WINMAC_PATCH_MASKED").ok();
     let patching = winmac_loader::masked::choice(requested, needs_patch);
     let original = patching.is_some().then_some(original);
 
@@ -133,7 +115,7 @@ pub fn run(
     // off unless `WINMAC_SUBRENDER_WORKERS` asks). Before any other
     // patch of the title's code: it aims the title's instructions at moved
     // arrays, and a patch's or a detour's copy of one would not follow.
-    crate::subrender::recording_threads(hash.as_str(), image.base());
+    crate::subrender::recording_threads(image.base());
     println!(
         "mapped at      {:#x} (preferred {:#x})",
         image.base(),
@@ -155,24 +137,22 @@ pub fn run(
     } else {
         println!("clwb loops     left as they are");
     }
+    // The AMD-only instructions Rosetta cannot run, found in the image and translated before the title
+    // starts (winmac_loader::amd_sites); any left are emulated by the crash handler where they trap.
     #[cfg(windows)]
-    if std::env::var("WINMAC_NATIVE_CLEAR_LOOPS").as_deref() == Ok("1")
-        && let Some(build) = known
-    {
-        let count = winmac_loader::translate_clear_loops(image.base() as usize, image.info(), build.clear_line_loops);
-        println!("clzero loops   {count} translated to ordinary stores");
+    if std::env::var("WINMAC_NATIVE_CLEAR_LOOPS").as_deref() == Ok("1") {
+        let (count, found) = winmac_loader::amd_sites::translate_clear_loops_found(image.base() as usize, image.info());
+        println!("clzero loops   {count} of {} found translated to ordinary stores {}", found.len(), sites(&found));
     }
     #[cfg(windows)]
-    if std::env::var("WINMAC_NATIVE_SSE4A").as_deref() == Ok("1")
-        && let Some(build) = known
-    {
-        let count = winmac_loader::translate_insertq(image.base() as usize, image.info(), build.insertq_sites);
-        println!("insertq        {count} of {} translated to SSE2", build.insertq_sites.len());
+    if std::env::var("WINMAC_NATIVE_SSE4A").as_deref() == Ok("1") {
+        let (count, found) = winmac_loader::amd_sites::translate_insertq_found(image.base() as usize, image.info());
+        println!("insertq        {count} of {} found translated to SSE2 {}", found.len(), sites(&found));
     }
     // The title's hang watchdog off, for world loads from slow storage.
     #[cfg(windows)]
     if std::env::var_os("WINMAC_NO_HANG_WATCHDOG").is_some_and(|v| v != "0") {
-        match known.map(|b| b.hang_watchdog).filter(|p| !p.is_empty()) {
+        match Some(winmac_game::KNOWN_BUILD.hang_watchdog).filter(|p| !p.is_empty()) {
             Some(patches) => {
                 for p in patches {
                     if winmac_loader::patch_code(
@@ -187,13 +167,9 @@ pub fn run(
                     }
                 }
             }
-            None => println!("hang watchdog  left on: unknown build"),
+            None => println!("hang watchdog  left on: no patch in the table"),
         }
     }
-    // The title's output size, render scale and upscaler (`WINMAC_OUTPUT`,
-    // `WINMAC_RENDER_SCALE`/`WINMAC_RENDER_SIZE`, `WINMAC_UPSCALER`,
-    // `WINMAC_UI_SIZE`; each off without it).
-    // (mac: applied further down, once the settings file is known: its resolution wins.)
     // Masked stores redone as plain stores Rosetta can resume, so fault
     // tracking (`WINMAC_FAULT_TRACKING=1`) can run under Rosetta.
     if let (Some(which), Some(original)) = (patching, original) {
@@ -260,17 +236,13 @@ pub fn run(
             Err(why) => println!("map budget     not applied: {why}"),
         }
     }
-    // macOS port: the title's write-combined heap committed as it is used
-    // (winmac_gpu::wcdemand); off unless asked for.
-    #[cfg(windows)]
-    crate::wc_heap::on_demand(hash.as_str(), image.base());
     // macOS port: the title's mip streaming replaced, streamed texture levels on the card only, under
     // handles (crate::mips, winmac_gpu::mips); off unless WINMAC_MIPS_ON_CARD asks, and with the native Metal
     // backend only (the card side is written for it).
     #[cfg(windows)]
     if let Some(stage) = std::env::var(crate::mips::SWITCH).ok().and_then(|v| v.trim().parse::<u32>().ok()).filter(|&s| s > 0) {
         if std::env::var("WINMAC_GPU").is_ok_and(|v| v.eq_ignore_ascii_case("metal")) {
-            match crate::mips::install(hash.as_str(), image.base(), stage) {
+            match crate::mips::install(image.base(), stage) {
                 Ok(()) => println!("mips on card   on: the title's mip streaming is replaced, streamed levels live on the GPU only"),
                 Err(why) => println!("mips on card   not applied: {why}"),
             }
@@ -278,8 +250,6 @@ pub fn run(
             println!("mips on card   not applied: it needs WINMAC_GPU=metal");
         }
     }
-    // macOS port: the title's placements and releases of streamed chunks heard
-    // (winmac_gpu::streamed); off unless asked for.
     // macOS port: the layer's allocator in the title's pager's place, an arena and no pool
     // (crate::pager, winmac_gpu::pager); off unless WINMAC_PAGER_ARENA asks, and only with the mip streaming
     // replaced above. With it the stream budget's own detour of the pager's init below is not placed: the
@@ -287,7 +257,7 @@ pub fn run(
     #[cfg(windows)]
     let arena = crate::pager::asked() && {
         let budget = winmac_loader::stream_budget::wanted(std::env::var(winmac_loader::stream_budget::SWITCH).ok().as_deref());
-        match crate::pager::install(hash.as_str(), image.base(), budget) {
+        match crate::pager::install(image.base(), budget) {
             Ok(()) => {
                 println!("pager arena    on: the title's stream pool is not made; its pager hands out an arena committed in steps of 32 MiB");
                 // The arena changes the Metal residency set while the game is played (steps come and go), and macOS
@@ -306,8 +276,6 @@ pub fn run(
     };
     #[cfg(not(windows))]
     let arena = false;
-    #[cfg(windows)]
-    crate::streamed::hear(hash.as_str(), image.base(), arena);
     // macOS port: the title's budget for streamed memory, made smaller
     // (winmac_loader::stream_budget); off unless asked for.
     if let Some(bytes) =
@@ -324,19 +292,6 @@ pub fn run(
             Err(why) => println!("stream budget  not applied: {why}"),
         }
     }
-    // macOS port: the time a frame the title's streaming request list may
-    // spend issuing requests, made larger (winmac_loader::srl_slice); off
-    // unless asked for.
-    if let Some(k) = winmac_loader::srl_slice::wanted(std::env::var(winmac_loader::srl_slice::SWITCH).ok().as_deref())
-    {
-        match winmac_loader::srl_slice::patch(image.base() as u64, k) {
-            Ok(us) => println!(
-                "request slice  on: {us} us a frame for a time-sliced request list (the title's 500; asked for times {k}, took times {})",
-                us / 500
-            ),
-            Err(why) => println!("request slice  not applied: {why}"),
-        }
-    }
     // macOS port: the longest step the title's clamped timers take in a
     // frame, made longer (winmac_loader::time_step); off unless asked for.
     if let Some(seconds) =
@@ -348,31 +303,6 @@ pub fn run(
             ),
             Err(why) => println!("time step      not applied: {why}"),
         }
-    }
-    // macOS port: map pieces nobody asks for any more are put out when the
-    // title's pool of buildings fills up (winmac_loader::map_evict); off
-    // unless asked for.
-    if winmac_loader::map_evict::wanted(std::env::var(winmac_loader::map_evict::SWITCH).ok().as_deref()) {
-        match winmac_loader::map_evict::patch(image.base() as u64) {
-            Ok(()) => println!(
-                "map evict      on: pieces let go of, 1.5 km from the player for 10 s, go while the building pool is half full"
-            ),
-            Err(why) => println!("map evict      not applied: {why}"),
-        }
-    }
-    // macOS port: on a Series S the title's upscaler choice returns its own
-    // upscaler (type 6), not FSR 4, whose passes show nothing here
-    // (winmac_loader::upscaler_patch); `WINMAC_UPSCALER_PATCH=0` leaves it.
-    if let Some(line) = winmac_loader::upscaler_patch::at_start(
-        matches!(console, Console::SeriesS),
-        std::env::var(winmac_loader::upscaler_patch::SWITCH).ok().as_deref(),
-        &hash,
-        // In the registry only when the host's FidelityFX serves.
-        winmac_hle::registry().iter().any(|m| m.serves("amd_fidelityfx_loader_xbox.dll")),
-        image.base() as u64,
-        image.info().size_of_image,
-    ) {
-        println!("upscaler       {line}");
     }
     let resolver = HleResolver::new(if strict {
         HostPolicy::none()
@@ -396,10 +326,8 @@ pub fn run(
     let temp = cfg.data_subdir(&format!("{:08X}/temp", title.id))?;
     winmac_hle::modules::files::mount_at('T', &temp);
     winmac_hle::runtime::set_title(winmac_hle::runtime::Title { storage, ..title });
-    // mac: where the player sits, for the trackpad's pressure throttle (WINMAC_TRACKPAD_PRESSURE); build 1.0.2.1 only.
-    winmac_hle::vehicle_seat::install(hash.as_str(), image.base());
-    // The layer's settings for the title and the menu over the game (F10; `winmac_hle::settings`), off
-    // unless `WINMAC_SETTINGS_MENU` asks: the settings file first, then the hooks that read it.
+    // The layer's settings and the menu over the game (F10; `winmac_hle::settings`), off unless
+    // `WINMAC_SETTINGS_MENU` asks.
     if std::env::var("WINMAC_SETTINGS_MENU").is_ok_and(|v| !v.is_empty() && v != "0") {
         // The native Metal backend draws the menu; on the D3D12 host the file alone sets the options.
         let metal = std::env::var("WINMAC_GPU").is_ok_and(|v| v.eq_ignore_ascii_case("metal"));
@@ -407,39 +335,6 @@ pub fn run(
             println!("settings       no menu in this run (it is drawn by WINMAC_GPU=metal): the settings file is read");
         }
         winmac_hle::settings::load(winmac_hle::runtime::title().settings_file(), metal);
-        crate::hooks::settings(hash.as_str(), image.base());
-        crate::hooks::lod_scale(hash.as_str(), image.base());
-        crate::hooks::upscaler_mode(hash.as_str(), image.base());
-        // mac: the menu's resolution (the file's `resolution` row, or WINMAC_RESOLUTION, which fixes that row) is
-        // the output size the loader patches in, over the launcher's WINMAC_OUTPUT.
-        let row = std::fs::read_to_string(winmac_hle::runtime::title().settings_file()).ok().and_then(|text| {
-            text.lines().find_map(|l| l.trim().strip_prefix("resolution")?.trim_start().strip_prefix('=').map(|v| v.trim().to_owned()))
-        });
-        let asked = std::env::var("WINMAC_RESOLUTION").ok().or(row);
-        let size = asked.as_deref().and_then(winmac_loader::resolution::parse_output);
-        // The Series S profile's back buffers do not fit a size above 1920x1080: the title stops at its start
-        // (seen with 2560x1440 on 8 December: the back buffers' creation answers E_INVALIDARG). Such a size is said
-        // and not used.
-        let size = size.filter(|&(w, h)| {
-            let fits = !matches!(console, Console::SeriesS) || w * h <= 1920 * 1080;
-            if !fits {
-                println!("resolution     the settings' {w}x{h} is not used: the Series S profile's back buffers hold 1920x1080 at most; WINMAC_OUTPUT or the title's own size stays");
-            }
-            fits
-        });
-        if let Some(size) = size {
-            winmac_loader::resolution::settings_ask(size);
-            if let Ok(env) = std::env::var("WINMAC_OUTPUT") {
-                println!("resolution     the settings' {}x{} is used; WINMAC_OUTPUT={env} is not", size.0, size.1);
-            }
-        }
-    }
-    // The title's output size, render scale and upscaler, patched in before the title runs.
-    #[cfg(windows)]
-    if execute {
-        let size = image.info().size_of_image as usize;
-        // SAFETY: the image stays mapped and nothing of it has run yet.
-        unsafe { winmac_loader::resolution::apply_asked(image.base(), size) };
     }
     winmac_hle::console::set(match console {
         Console::SeriesX => winmac_hle::console::Console::SeriesX,
@@ -470,7 +365,7 @@ pub fn run(
         );
         println!("missing dlls   {message}");
         // None of their imports can be bound, so the title stops at its first
-        // call into one (the title 1.0.2.1 at +0x2237178 during
+        // call into one (the title, during
         // System Init) with nothing saying why. Stubs only if asked for.
         if execute && matches!(unimplemented, Unimplemented::Trap) {
             anyhow::bail!(
@@ -512,10 +407,10 @@ pub fn run(
     // builder are observed.
     if winmac_hle::bvh::wanted() {
         bvh_builder(&image)?;
-        crate::hooks::bvh_failures(hash.as_str(), image.base());
+        crate::hooks::bvh_failures(image.base());
         // mac (`WINMAC_METAL_RT_FREE=1`): the title's frees of structure memory are observed.
         if winmac_hle::bvh::frees_wanted() {
-            crate::hooks::bvh_memory(hash.as_str(), image.base());
+            crate::hooks::bvh_memory(image.base());
         }
     }
     winmac_loader::report_crashes();
@@ -523,16 +418,6 @@ pub fn run(
     winmac_hle::runtime::use_console_timers();
     if guard_lookup {
         winmac_loader::probe_guard::watch();
-    }
-    // macOS port: the title's pools of buildings and objects in the log
-    // (winmac_loader::pool_watch); off unless asked for.
-    if winmac_loader::pool_watch::watch_wanted(
-        std::env::var(winmac_loader::pool_watch::WATCH_SWITCH).ok().as_deref(),
-    ) {
-        match winmac_loader::pool_watch::watch(image.base() as u64) {
-            Ok(()) => println!("pool watch     on: buildings and objects are logged every 5 s"),
-            Err(why) => println!("pool watch     not started: {why}"),
-        }
     }
     #[cfg(feature = "diagnostics")]
     diagnostics(&image, &cfg);
@@ -568,6 +453,10 @@ pub fn run(
 fn check_startup_archive(path: &Path) -> Result<()> {
     use std::io::Read;
 
+    // Another title has no such archive: nothing to check.
+    if !path.exists() && nested_package(path).is_none() {
+        return Ok(());
+    }
     // Some copies keep each package in a folder of its own name
     // (`appdata0/appdata0.rpf`); the title finds nothing there.
     if !path.exists()
@@ -990,4 +879,11 @@ mod cpu_check_tests {
 #[cfg(not(windows))]
 pub fn run(_: &Path, _: Unimplemented, _: bool, _: bool, _: Console) -> Result<u32> {
     anyhow::bail!("running titles requires Windows")
+}
+
+/// RVAs for the log, as `[+0x..., ...]`.
+#[cfg(windows)]
+fn sites(rvas: &[u32]) -> String {
+    let list: Vec<String> = rvas.iter().map(|r| format!("+{r:#x}")).collect();
+    format!("[{}]", list.join(", "))
 }

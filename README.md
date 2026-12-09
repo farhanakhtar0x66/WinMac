@@ -14,7 +14,7 @@
 
 | Guide | What it covers |
 |---|---|
-| **[Tuning guide](docs/tuning.md)** | Every setting worth changing before and during play: the F10 menu, `settings.ini`, rays, memory presets, trackpad pressure, the frame-rate counter |
+| **[Tuning guide](docs/tuning.md)** | Every setting worth changing before and during play: the F10 menu, `settings.ini`, rays, memory presets, the frame-rate counter |
 | **[Mac reference](docs/macos.md)** | Controls, game controllers, Wine patches, Metal and Rosetta problems and the switches that fix them |
 | **[Architecture](docs/architecture.md)** | How the loader, runtime, GPU layer and shader translator fit together |
 | **[Asset policy](docs/asset-policy.md)** | What may and may not be committed |
@@ -63,11 +63,7 @@ Everything below has a working default; change it only if your Mac or your taste
 |---|---|---|
 | **Settings menu over the game** | **F10** (fn+F10 on a Mac keyboard), or a pad's **View + Menu** together | on (`WINMAC_SETTINGS_MENU=0` turns it off) |
 | **Ray-traced lighting** | Needs tracing replacement shaders, which WinMac does not ship (see [shaders/replace](shaders/replace/README.md)). Without them the launcher runs `RAYS=0`: the translated shaders with the stand-in lighting. With replacements in place rays come on by default and `RAYS=0` turns them off | off (no replacements shipped) |
-| **Global illumination** | `WINMAC_GI_QUALITY=low\|medium\|high\|ultra` (wins over the menu). With rays on, **low makes shadow edges flicker**: keep medium or higher | `settings.ini` (medium with rays) |
-| **Render size** | `WINMAC_UPSCALER_MODE=quality\|balanced\|performance\|ultra performance`, or F10 > Upscaler mode | `settings.ini` (balanced with rays) |
-| **Output resolution** | F10 > Resolution (takes effect at the next start), or `WINMAC_RESOLUTION=1920x1080` | 1280x720 (`repro-native.sh`), 1920x1080 (`play-logged.sh`) |
 | **Frame generation** | F10 > Frame generation (MetalFX, macOS 26 or newer), or `WINMAC_METALFX_FG=0` | on |
-| **Trackpad pressure** | On a Force Touch trackpad the click's pressure is an analog throttle and brake while driving. F10 > Controls, or `WINMAC_TRACKPAD_PRESSURE=0` | on, driving only |
 | **Mouse look** | Click the window to capture the mouse; **F8** or **Option+Esc** releases it. F10 > Mouse look speed | on |
 | **Frame-rate counter** | F10 > Frame-rate counter, or `WINMAC_METAL_FPS_OVERLAY=0` | on |
 | **16 GB Macs** | `WINMAC_SET=16gb` before the launcher | Macs with 32 GB or less get a Metal budget of 45 % of memory automatically |
@@ -75,9 +71,6 @@ Everything below has a working default; change it only if your Mac or your taste
 Examples:
 
 ```bash
-# A smaller render size for more frames:
-WINMAC_UPSCALER_MODE=performance tools/macos/repro-native.sh "/path/to/<title executable>.exe"
-
 # A 16 GB Mac:
 WINMAC_SET=16gb tools/macos/repro-native.sh "/path/to/<title executable>.exe"
 ```
@@ -92,9 +85,8 @@ A `WINMAC_*` variable you set before a launcher wins over the launcher's default
 |---|---|
 | Click in the window | Capture the mouse for the camera (F8 or Option+Esc gives the cursor back; plain Esc is the pause menu) |
 | Mouse / trackpad movement | Camera |
-| Left / right click | Right / left trigger. While driving, **click pressure** sets the throttle |
-| Two-finger click, or double click and hold | Brake while driving |
-| W A S D | Move. At the wheel W is the throttle and S the brake |
+| Left / right click | Right / left trigger |
+| W A S D | Move |
 | Shift / Space / F / R | A / X / Y / B |
 | Tab / Q or E | Left / right shoulder |
 | Left Ctrl or C / Z | Left / right stick click |
@@ -117,7 +109,7 @@ A `WINMAC_*` variable you set before a launcher wins over the launcher's default
 | `crates/winmac-gpu` | D3D12.X to PC D3D12, and the native Metal backend in `src/metal/` |
 | `crates/winmac-shader` | The shader recompiler (console GPU shaders to DXIL and Metal) |
 | `crates/winmac-formats` | Texture layouts and codecs |
-| `crates/winmac-game` | What is specific to the supported title build: hooks and settings fields |
+| `crates/winmac-game` | Build identification, hooks and shader-pack formats |
 | `crates/winmac-metal-host`, `crates/winmac-metal-proto` | The macOS side of the Metal bridge and its protocol |
 | `shaders/replace` | The replacement-shader format and heap include (no replacements are shipped) |
 | `tools/macos` | Setup, the Wine build and its patches, launchers, `metal-bridge.sh`, the test runner |

@@ -4,7 +4,7 @@
 //! The title's pager stays, and a detour at its init (`crate::detour`)
 //! lowers the budgets before it runs.
 //!
-//! The title 1.0.2.1 (b99f876b...) sets its streaming budgets at
+//! The title (the supported build) sets its streaming budgets at
 //! its graphics init by the console it sees (+0x2479690): the pool's
 //! (+0x9c3e060; 6236 MB as a Series X, 3977 MB as a Series S) and one for
 //! each of ten categories (+0x98d26e0). They are constants sized for a

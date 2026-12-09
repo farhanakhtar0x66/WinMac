@@ -1,6 +1,6 @@
 //! More recording threads than the build has: what the layer changes in the
-//! title for it, for one exact executable. The mechanism and the order are
-//! in `apps/winmac` `subrender.rs`.
+//! title for it. The mechanism and the order are in `apps/winmac`
+//! `subrender.rs`.
 //!
 //! Only offsets and short byte patterns of the build are stored here
 //! (docs/asset-policy.md).
@@ -237,12 +237,10 @@ pub struct CallSite {
 
 include!("subrender_table.rs");
 
-/// The build the table below is for: Series 1.0.2.1.
-const BUILD: &str = "b99f876b74d4a77f03af5f878223b27bd647b5c35a79d5decd9f716504239e93";
-
-/// The table for the build whose executable has this BLAKE3 hash (hex).
-pub fn subrender(blake3_hex: &str) -> Option<&'static Subrender> {
-    blake3_hex.eq_ignore_ascii_case(BUILD).then_some(&SUBRENDER)
+/// The table. `apps/winmac` `subrender.rs` compares every byte it would change before it changes any,
+/// so it is used only where the executable matches it.
+pub fn subrender() -> &'static Subrender {
+    &SUBRENDER
 }
 
 pub(crate) const SUBRENDER: Subrender = Subrender {

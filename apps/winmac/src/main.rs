@@ -18,13 +18,9 @@ mod shader;
 #[cfg(windows)]
 mod pager;
 #[cfg(windows)]
-mod streamed;
-#[cfg(windows)]
 mod subrender;
 #[cfg(windows)]
 mod translate;
-#[cfg(windows)]
-mod wc_heap;
 
 use std::num::NonZeroUsize;
 use std::path::PathBuf;

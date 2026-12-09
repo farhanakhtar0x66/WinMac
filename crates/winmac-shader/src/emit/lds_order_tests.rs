@@ -5,8 +5,8 @@
 //! the setting on every hardware adapter and compares with the console's
 //! values.
 //!
-//! The programs have the shape of the title's tile classifier
-//! (2cc4c197ee29e291): lane 0 clears a dword, lanes that find something set
+//! The programs have the shape of a tile classifier: lane 0 clears a dword,
+//! lanes that find something set
 //! it, sometimes in a loop the others leave when they see it set, and then
 //! every lane reads it.
 

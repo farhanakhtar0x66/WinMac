@@ -151,7 +151,7 @@ fn replacements() {
         jobs.push((path.as_path(), to, profile));
     }
     if !jobs.is_empty() {
-        // Keep large compute shaders (e.g. >150 KiB such as 191ecaed66eea3b1)
+        // Keep large compute shaders (e.g. over 150 KiB)
         // serialized so peak compiler RAM never stacks across parallel workers.
         const HEAVY_SHADER_BYTES: u64 = 150 * 1024;
         let (serial_jobs, parallel_jobs_list): (Vec<_>, Vec<_>) = jobs

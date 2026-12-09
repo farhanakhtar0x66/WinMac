@@ -299,7 +299,7 @@ pub fn metal_physical_reserved(base: usize, len: usize) {
 }
 
 /// The Mac's mouse and trackpad as the Metal bridge sees them (`WINMAC_MOUSE_PAD`,
-/// `WINMAC_TRACKPAD_PRESSURE`): input's mouse look polls it. `None` without a Metal backend made, or until its
+/// `WINMAC_TRACKPAD_PRESSURE`, which nothing reads now): input's mouse look polls it. `None` without a Metal backend made, or until its
 /// window's monitor is in.
 #[cfg(windows)]
 #[derive(Clone, Copy, Debug, Default)]

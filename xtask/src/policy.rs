@@ -266,9 +266,9 @@ mod tests {
 
     #[test]
     fn replacement_shaders_are_exempt() {
-        assert!(is_exempt("shaders/replace/002e93a6cc2aa355.compute.hlsl"));
-        assert!(is_exempt("shaders/replace/002e93a6cc2aa355.compute.views"));
-        assert!(!is_exempt("shaders/other/002e93a6cc2aa355.compute.hlsl"));
+        assert!(is_exempt("shaders/replace/0123456789abcdef.compute.hlsl"));
+        assert!(is_exempt("shaders/replace/0123456789abcdef.compute.views"));
+        assert!(!is_exempt("shaders/other/0123456789abcdef.compute.hlsl"));
     }
 
     /// Enforces the policy wherever tests run, even in clones without the hook.

@@ -8,9 +8,7 @@
 //! On a host of 32-lane waves the group is two waves, and
 //! [`split_wave_barriers`] gives them the console's order with group
 //! barriers in blocks every lane runs together ([`in_step`]). It finds none
-//! in the title's hair shadow-mask program
-//! (`shadowmask:CS_GenerateShadowMasks_HairOnly`, `0a5ecfee6b79e13b`): thread
-//! 0 alone writes one LDS dword in each round of a loop over the tile's
+//! in a hair shadow-mask program: thread 0 alone writes one LDS dword in each round of a loop over the tile's
 //! lights, and every lane reads it right after, where the threads meet
 //! again. Two things stand in the way there:
 //!

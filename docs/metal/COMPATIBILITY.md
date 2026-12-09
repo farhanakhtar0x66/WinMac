@@ -37,7 +37,7 @@ A submission is as bad as its worst reason, and the census keeps only per-reason
 
 | | |
 |---|---|
-| Commit | `78a1c25a`, built from source; shader cache key `fab84ba97782440f` (warm-up: 25,985 shaders translated, pipeline library found; no shader translated live in any run) |
+| Commit | `78a1c25a`, built from source; one shader cache key (warm-up: 25,985 shaders translated, pipeline library found; no shader translated live in any run) |
 | Machine | Mac mini (Mac17,16), Apple M5 Pro, 24 GB, macOS 27.2.1; CrossOver Wine 11.0 + D3DMetal 4.0 beta 3, prefix `wineprefix-play` |
 | Scene | An indoor scene, a fresh start of the title per run, camera still. "Window" = from the first frame line with 3000 draws or more to the 66th such line (66 lines, 7.2 to 7.5 minutes), 4,300-4,800 draws a frame |
 | Game settings | `play-24gb.sh` (Series X profile, 1920x1080 at render scale 0.5, GPU budget 4500 MB, aliasing off) |
@@ -168,7 +168,7 @@ The census alone costs about 7 ms (inside the spread). S2 costs 39-46 ms (+20-24
 
 ### Re-measured 30 Nov 2026 (A2, `native-format-reads`): `format reads` per bind, `immediate writes` destinations
 
-**One short diagnostic run, not the 66-line census.** Run D1: the C3b switch set (S3b) on `7ade42d9` (with `dad3f51a` below it; the shader cache key `fab84ba97782440f` was the same, so nothing was translated live), the indoor scene, fresh start, a measuring window of **18 frame lines** (6 settling, 12 measured for the frame time; the census runs have 66), 5.5 minutes in all, picture not looked at (cropped window shot outside git). `WINMAC_METAL_LIFT`, `WINMAC_METAL_CPU_WRITES` and `WINMAC_METAL_TYPED_FOLD` were **off**: the switches of the last two commits (`27061e48`, `6d86070b`) and the lift have **not been run in the title**. Window values are the last census line minus the last line before the window, as above. Per-bind rates compare with C3b; the submission shares do **not** compare directly (the first 18 lines of the window against 66: 751 submissions a line against 624, and `immediate writes` is in 89.8 % of them against 60.4 %; the same code decides it in both, so the difference is the window, not explained further).
+**One short diagnostic run, not the 66-line census.** Run D1: the C3b switch set (S3b) on `7ade42d9` (with `dad3f51a` below it; the shader cache key was the same, so nothing was translated live), the indoor scene, fresh start, a measuring window of **18 frame lines** (6 settling, 12 measured for the frame time; the census runs have 66), 5.5 minutes in all, picture not looked at (cropped window shot outside git). `WINMAC_METAL_LIFT`, `WINMAC_METAL_CPU_WRITES` and `WINMAC_METAL_TYPED_FOLD` were **off**: the switches of the last two commits (`27061e48`, `6d86070b`) and the lift have **not been run in the title**. Window values are the last census line minus the last line before the window, as above. Per-bind rates compare with C3b; the submission shares do **not** compare directly (the first 18 lines of the window against 66: 751 submissions a line against 624, and `immediate writes` is in 89.8 % of them against 60.4 %; the same code decides it in both, so the difference is the window, not explained further).
 
 | Per bind (window) | C3b | D1 |
 |---|---:|---:|

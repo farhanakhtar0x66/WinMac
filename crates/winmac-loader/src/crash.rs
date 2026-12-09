@@ -234,8 +234,8 @@ fn windows_version() -> String {
 ///
 /// The title asserts with `int3`, which ends it without a debugger. Some of
 /// those traps sit on a function's own way out: the allocate of a
-/// fixed-size pool that is full traps and then returns NULL (retail
-/// 1.0.2.1: `5149aec` and `63966f`, the instance lists' pool, which fills
+/// fixed-size pool that is full traps and then returns NULL (the
+/// supported build: `5149aec` and `63966f`, the instance lists' pool, which fills
 /// about six minutes into the opening when frames take seconds). Stepping over that one byte lets the caller
 /// have its NULL: what asked for the element is not drawn, and the run
 /// goes on.

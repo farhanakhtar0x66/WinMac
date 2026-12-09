@@ -1112,7 +1112,7 @@ pub(crate) fn census_batch() -> bool {
 /// sRGB partner (`crate::resource::castable_metal`):
 /// Metal views block-compressed memory only in its own compression and
 /// aborts the process (SIGABRT `0x80000101`) on a view in another; Series
-/// 1.0.2.1 reuses BC5 memory as BC7 in the world. Such memory then gets its
+/// A title can reuse BC5 memory as BC7. Such memory then gets its
 /// own host texture, as on hosts that refuse castable lists, and a copy that
 /// asked for a same-family cast (BC5 UNORM as SNORM) no longer finds it in the
 /// list. Only with `WINMAC_METAL_BC_CASTS=1` and under Wine (`wine`, asked

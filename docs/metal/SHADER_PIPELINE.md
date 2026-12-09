@@ -11,7 +11,7 @@ Our DXIL into MSC (`libmetalirconverter`, metallib). No new emitter. What is kno
 - Unverified for us: whether MSC accepts our hand-written bitcode, mesh shaders and 64-bit heap atomics. Needs a probe (MSC must be installed: developer.apple.com/metal/shader-converter).
 
 ### Measured (28 Nov 2026, MSC 4.0.3 = 4.0 beta 3)
-**Input:** the cache `wineprefix-play/.../winmac/cache/shaders/8d6494359482a4da` holds 51,970 entries: 51,540 DXIL (30,725 unique) and 430 untranslated.
+**Input:** the cache `wineprefix-play/.../winmac/cache/shaders/<cache key>` holds 51,970 entries: 51,540 DXIL (30,725 unique) and 430 untranslated.
 
 **Default target:** 29,535 accepted, 1,190 refused. All refusals are `dx.op.textureLoad.i32` with globally coherent textures: our locked 64-bit image atomics, marked with 0x4000 in `emit/lower.rs:9377`.
 

@@ -1,7 +1,7 @@
 //! mac: the title's own descriptor stores report the slots they write
 //! (`WINMAC_HEAP_REPORTS`, off by default).
 //!
-//! What the title does (the title 1.0.2.1; `winmac-loader`'s
+//! What the title does (the measured title; `winmac-loader`'s
 //! `descriptor_sites` has the code): its placed shader-visible view heap is
 //! the memory of its frame allocator, and the descriptor tables of draws
 //! and dispatches are filled there one 32-byte record at a time by six

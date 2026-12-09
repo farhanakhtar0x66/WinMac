@@ -166,8 +166,7 @@ pub(crate) struct Mac {
     /// compiler's code adds 1 to the descriptor's "size - 1" fields, so a
     /// size of 0 reads as 65,536 x 65,536: the title's 35 programs that
     /// compute with such a size divide by it or test coordinates against
-    /// it (first seen in its shadow min/max program,
-    /// `07f451a14b13fecb`).
+    /// it (first seen in a shadow min/max program).
     pub uav_level0: bool,
     /// `emit::Options::min_gather_samples`.
     pub min_gather: bool,

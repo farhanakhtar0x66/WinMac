@@ -907,7 +907,7 @@ mod tests {
             module("ntdll.dll", 0x6fff_ffc0_0000, 0x20_0000, Kind::System),
             module("winmac.exe", 0x1_4000_0000, 0x300_0000, Kind::Runtime),
             module(
-                "winmac-image-b99f876b74d4a77f.dll",
+                "winmac-image-0123456789abcdef.dll",
                 0x6fff_ed55_0000,
                 0x800_0000,
                 Kind::Title,
@@ -1161,22 +1161,22 @@ mod tests {
         let text = render(&header, &m, &all, &threads, &marks, &|at| m.place(at));
         // 50 ms of the title's loop over two frames.
         assert!(
-            text.contains("     25.00  71.4%    25.00       50  winmac-image-b99f876b74d4a77f.dll+0x2215c00 (function start)"),
+            text.contains("     25.00  71.4%    25.00       50  winmac-image-0123456789abcdef.dll+0x2215c00 (function start)"),
             "{text}"
         );
         assert!(
-            text.contains("winmac-image-b99f876b74d4a77f.dll+0x2215c00\n"),
+            text.contains("winmac-image-0123456789abcdef.dll+0x2215c00\n"),
             "{text}"
         );
         assert!(text.contains("<- winmac.exe+0x123455"), "{text}");
         assert!(text.contains("runtime (winmac.exe)"), "{text}");
         assert!(text.contains("== 4 KiB pages"), "{text}");
         assert!(
-            text.contains("winmac-image-b99f876b74d4a77f.dll+0x2215000\n"),
+            text.contains("winmac-image-0123456789abcdef.dll+0x2215000\n"),
             "{text}"
         );
         assert!(
-            text.contains("thread 1234 \"\" started at winmac-image-b99f876b74d4a77f.dll+0x100"),
+            text.contains("thread 1234 \"\" started at winmac-image-0123456789abcdef.dll+0x100"),
             "{text}"
         );
         assert!(text.contains("frame 7 at 33.5 ms: 40 30 20"), "{text}");

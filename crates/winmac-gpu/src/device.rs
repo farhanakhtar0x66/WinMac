@@ -233,17 +233,17 @@ extern "system" fn node_count(_: This) -> u32 {
     1
 }
 
-/// Diagnostics probe for the `+0x1dac734` start-up assert. The title
+/// Diagnostics probe for a start-up assert of the title. The title
 /// calls three D3D12.X device methods — vtable slots `0x1b8`, `0x1c8`, `0x218`,
 /// each `(…, REFIID 765a30f3-f624-4c6f-a828-ace948622445, out)` — and takes an
 /// error branch when the HRESULT is negative. We have no implementation, so
 /// they return `E_NOTIMPL`, the title takes the error branch, and the path that
-/// would register its subsystem (the one `+0x1dac734` checks) never runs.
+/// would register its subsystem (the one the assert checks) never runs.
 ///
 /// By default this is unchanged (`E_NOTIMPL`). With `WINMAC_STUB_DEVICE_QUERY`
 /// set, in a diagnostics build, it answers `S_OK` with a null `out` so the
-/// title takes the success branch: `+0x1dac734` then no longer fires, which
-/// confirms these slots gate it. (Init still stops later, at `+0x247a098`,
+/// title takes the success branch: the assert then no longer fires, which
+/// confirms these slots gate it. (Init still stops later,
 /// where the title wants a real object of that IID — not null and not the
 /// device — so this is a probe, not a fix.)
 ///

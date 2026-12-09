@@ -2,7 +2,7 @@
 //! headers, with `;` or `#` comments. Kept as its lines, so that a value
 //! changed from the menu replaces its one line and every comment stays.
 
-use winmac_game::settings::{Page, SETTINGS, Setting, When};
+use super::options::{Page, SETTINGS, Setting, When};
 
 pub(super) struct File {
     lines: Vec<String>,
@@ -31,7 +31,6 @@ fn entry(line: &str) -> Option<(&str, &str)> {
 pub(super) fn section(page: Page) -> &'static str {
     match page {
         Page::Picture => "picture",
-        Page::Untested => "untested",
         Page::Controls => "controls",
     }
 }
@@ -137,44 +136,33 @@ pub(super) fn values(setting: &Setting) -> String {
 pub(super) fn when(when: When) -> String {
     match when {
         When::Now => "Takes effect at once.".into(),
-        When::Reset => "Takes effect at once: the title makes its renderer's resources again.".into(),
-        When::Start(why) => format!("Takes effect at the next start ({why})."),
     }
 }
 
 /// The file as it is written when there is none: every option at its
-/// default, which leaves the title's own values.
+/// default, which leaves what the launcher sets.
 pub(super) fn default_text() -> String {
     let mut out = String::from(
-        "; The compatibility layer's settings for this title: the title's graphics settings, which the
-; console build has no menu for, and the layer's own options.
+        "; WinMac's settings for this title: the native Metal backend's picture options and the mouse.
+; The title's own settings stay the title's.
 ;
-; `default` leaves the title's own value (the layer's, for one of the layer's options): with every key at
-; default this file changes nothing. The menu over the game (F10, or a pad's View and Menu buttons
-; together) shows the same options and writes each change here at once, keeping these comments. An
-; environment variable that sets the same thing (each option's comment names it) wins over this file.
-; Unknown keys and values not listed are reported in the log and ignored.
+; `default` leaves what the launcher's environment variables set: with every key at default this file
+; changes nothing. The menu over the game (F10, or a pad's View and Menu buttons together) shows the
+; same options and writes each change here at once, keeping these comments. Unknown keys and values not
+; listed are reported in the log and ignored.
 ",
     );
-    for page in [Page::Picture, Page::Controls, Page::Untested] {
+    for page in [Page::Picture, Page::Controls] {
         out.push('\n');
         match page {
-            Page::Picture => out.push_str("; Settings whose effect was read in the title's code.\n"),
-            Page::Controls => out.push_str("; Controls: the keyboard, the mouse and the trackpad (the layer's own).\n"),
-            Page::Untested => out.push_str(
-                "; Untested: settings the title reads whose effect on this host is not known. Quality levels:\n\
-                 ; low, medium, high, ultra.\n",
-            ),
+            Page::Picture => out.push_str("; Picture: the native Metal backend's options.\n"),
+            Page::Controls => out.push_str("; Controls: the mouse.\n"),
         }
         out.push_str(&format!("[{}]\n", section(page)));
         for s in SETTINGS.iter().filter(|s| s.page == page) {
             out.push('\n');
             out.push_str(&format!("; {}. {}\n", s.label, s.about));
-            let mut tail = format!("Values: {}. {}", values(s), when(s.when));
-            if let Some(var) = s.env {
-                tail.push_str(&format!(" {var} wins over it."));
-            }
-            out.push_str(&format!("; {tail}\n"));
+            out.push_str(&format!("; Values: {}. {}\n", values(s), when(s.when)));
             out.push_str(&format!("{} = default\n", s.key));
         }
     }

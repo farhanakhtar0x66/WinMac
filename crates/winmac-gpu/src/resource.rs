@@ -1439,7 +1439,7 @@ pub(crate) fn castable(format: u32) -> Vec<u32> {
 /// [`castable`] under D3DMetal with `WINMAC_METAL_BC_CASTS=1`
 /// (`crate::mac_switches::metal_bc_casts`): Metal views a block-compressed
 /// texture only in its own compression, sRGB on or off, and aborts the
-/// process on any other view (a BC7 view of BC5 memory in Series 1.0.2.1's
+/// process on any other view (a BC7 view of BC5 memory in the measured title's
 /// world, M1 Max), so a block format keeps only its sRGB partner. Memory the
 /// title reuses in another block format gets its own host texture instead
 /// (`takes`).
@@ -2774,7 +2774,7 @@ pub(crate) extern "system" fn create_committed(
 }
 
 /// Device method 0x3f8, inferred from the title's calls
-/// (title+0x193e1b4: its back buffers, heap flag "allow display"): the
+/// (its back buffers, heap flag "allow display"): the
 /// committed resource creation of the enhanced-barrier interfaces,
 /// `(heap, heap flags, desc1, initial layout, clear value, protected
 /// session, castable format count, castable formats, iid, out)`. The host

@@ -10,10 +10,10 @@
 
 use std::time::{Duration, Instant};
 
-use winmac_game::settings::{Page, When};
+use super::options::{Page, When};
 use winmac_gpu::overlay::{self, Band, Panel, Row, Span, Tone};
 
-use super::{Pick, QUEUED, State, file, save, state};
+use super::{Pick, State, file, save, state};
 
 /// The menu's actions, as bits of what is held.
 pub const UP: u32 = 1;
@@ -62,16 +62,14 @@ pub(super) struct Menu {
     note: Option<String>,
 }
 
-// Every per-page array is sized by this list (the cursor and the first row shown): with the Controls page added the
-// two were left at 2, and paging to the third page panicked on the input thread, which stopped all input (9 Dec 2026).
-const PAGES: [Page; 3] = [Page::Picture, Page::Controls, Page::Untested];
+// Every per-page array is sized by this list (the cursor and the first row shown), so a page added here has its slots.
+const PAGES: [Page; 2] = [Page::Picture, Page::Controls];
 
 /// A page's name in the menu's title row.
 fn page_name(page: Page) -> &'static str {
     match page {
         Page::Picture => "Picture",
         Page::Controls => "Controls",
-        Page::Untested => "Untested",
     }
 }
 
@@ -203,14 +201,7 @@ fn act_on(s: &mut State, act: u32) {
     } else if act & (RIGHT | NEXT_PAGE) != 0 {
         s.menu.page = (page + 1) % PAGES.len();
     } else if act & CONFIRM != 0 {
-        match s.opts[o].def.env.filter(|_| s.opts[o].env.is_some()) {
-            Some(var) => {
-                s.menu.note = Some(format!(
-                    "Fixed by {var} in the environment: not changed here."
-                ))
-            }
-            None => s.menu.edit = Some(index(s.opts[o].wanted)),
-        }
+        s.menu.edit = Some(index(s.opts[o].wanted));
     } else if act & BACK != 0 {
         close(s);
         return;
@@ -226,24 +217,14 @@ fn act_on(s: &mut State, act: u32) {
     }
 }
 
-/// The file's value of option `o` becomes `to`: written to the file at
-/// once, and given to the title at once or at the next start.
+/// The file's value of option `o` becomes `to`: written to the file and
+/// given to the layer at once.
 fn change(s: &mut State, o: usize, to: Pick) {
     let opt = &mut s.opts[o];
     if opt.wanted == to {
         return;
     }
     let (was, def) = (opt.text(opt.wanted), opt.def);
-    // mac (`WINMAC_METAL_GOVERNOR=1`): a change the title takes by its frame reset has its old and new render
-    // targets together for a while; with too little GPU memory left for that it is refused, file and all.
-    if opt.when(s.live) == When::Reset
-        && let Some(why) = winmac_gpu::live::reset_refused()
-    {
-        let asked = to.map_or("default", |i| def.choices[i].text);
-        println!("settings       menu: {} {was} -> {asked} refused: {why}", def.key);
-        s.menu.note = Some(why);
-        return;
-    }
     opt.wanted = to;
     let text = to.map_or("default", |i| def.choices[i].text);
     s.file.set(def.key, text, def.page);
@@ -251,27 +232,8 @@ fn change(s: &mut State, o: usize, to: Pick) {
         Ok(()) => format!("written to {}", s.path.display()),
         Err(e) => format!("not written to {} ({e})", s.path.display()),
     };
-    let opt = &mut s.opts[o];
-    let when = match opt.when(s.live) {
-        w @ (When::Now | When::Reset) if !def.target.in_block() => {
-            opt.running = to;
-            super::ours(def.target, to.map(|i| def.choices[i].value));
-            if w == When::Now { "at once, by the layer" } else { "at the title's frame reset, which the layer asks for" }
-                .to_owned()
-        }
-        w @ (When::Now | When::Reset) => {
-            opt.queued = Some(to);
-            QUEUED.store(true, std::sync::atomic::Ordering::Release);
-            if w == When::Now { "at once" } else { "at once, by the title's frame reset" }.to_owned()
-        }
-        When::Start(why) => format!("at the next start ({why})"),
-    };
-    println!(
-        "settings       menu: {} {} -> {}, {when}; {saved}",
-        def.key,
-        was,
-        opt.text(to)
-    );
+    super::ours(def.target, to.map(|i| def.choices[i].value));
+    println!("settings       menu: {} {} -> {}, at once; {saved}", def.key, was, s.opts[o].text(to));
 }
 
 /// Words of `text` in lines of at most `width` characters.
@@ -310,8 +272,6 @@ fn rule() -> Row {
 fn when_text(when: When) -> (&'static str, Tone) {
     match when {
         When::Now => ("now", Tone::Now),
-        When::Reset => ("now, resets", Tone::Now),
-        When::Start(_) => ("next start", Tone::Later),
     }
 }
 
@@ -328,9 +288,8 @@ fn show(s: &State) {
     }
     rows.push(row(Band::Title, title));
     let about_page = match PAGES[page] {
-        Page::Picture => "Read in the title's code.",
-        Page::Untested => "Read by the title; their effect on this host is not known.",
-        Page::Controls => "Keyboard, mouse and trackpad; changes take effect at once.",
+        Page::Picture => "The native Metal backend's picture; changes take effect at once.",
+        Page::Controls => "The mouse; changes take effect at once.",
     };
     rows.push(row(
         Band::Plain,
@@ -349,26 +308,13 @@ fn show(s: &State) {
         let selected = top + slot == at;
         let label_tone = if selected { Tone::Heading } else { Tone::Text };
         let mut spans = vec![span(LABEL_AT, opt.def.label, label_tone)];
-        match (&opt.env, s.menu.edit.filter(|_| selected)) {
-            (Some((text, _)), _) => {
-                spans.push(span(VALUE_AT, text.clone(), Tone::Fixed));
-                spans.push(span(WHEN_AT, "environment", Tone::Fixed));
-            }
-            (None, Some(e)) => {
-                spans.push(span(
-                    VALUE_AT,
-                    format!("< {} >", opt.text(pick(e))),
-                    Tone::Value,
-                ));
-                let (w, t) = when_text(opt.when(s.live));
-                spans.push(span(WHEN_AT, w, t));
-            }
-            (None, None) => {
-                spans.push(span(VALUE_AT, opt.text(opt.wanted), Tone::Value));
-                let (w, t) = when_text(opt.when(s.live));
-                spans.push(span(WHEN_AT, w, t));
-            }
-        }
+        let value = match s.menu.edit.filter(|_| selected) {
+            Some(e) => format!("< {} >", opt.text(pick(e))),
+            None => opt.text(opt.wanted),
+        };
+        spans.push(span(VALUE_AT, value, Tone::Value));
+        let (w, t) = when_text(opt.def.when);
+        spans.push(span(WHEN_AT, w, t));
         rows.push(row(
             if selected {
                 Band::Selected
@@ -386,27 +332,7 @@ fn show(s: &State) {
         rows.push(row(Band::Plain, vec![span(1, line, Tone::Text)]));
     }
     let (effect, effect_tone, state_line) = match selected {
-        Some(o) => match (&o.env, o.def.env) {
-            (Some((text, _)), Some(var)) => (
-                format!("Fixed by {var}={text} in the environment; the file's value is not used."),
-                Tone::Fixed,
-                String::new(),
-            ),
-            _ => {
-                let when = o.when(s.live);
-                let tone = if matches!(when, When::Now | When::Reset) {
-                    Tone::Now
-                } else {
-                    Tone::Later
-                };
-                let running = if o.wanted != o.running && !matches!(when, When::Now | When::Reset) {
-                    format!("This run: {}.", o.text(o.running))
-                } else {
-                    super::ours_status(o.def.target)
-                };
-                (file::when(when), tone, running)
-            }
-        },
+        Some(o) => (file::when(o.def.when), Tone::Now, super::ours_status(o.def.target)),
         None => (String::new(), Tone::Dim, String::new()),
     };
     let mut effect = wrap(&effect, (COLUMNS - 2) as usize);
@@ -416,17 +342,6 @@ fn show(s: &State) {
     }
     let line = s.menu.note.clone().unwrap_or(state_line);
     rows.push(row(Band::Plain, vec![span(1, line, Tone::Later)]));
-    if s.manager.is_none() && selected.is_some_and(|o| o.def.target.in_block()) {
-        let last = rows.len() - 1;
-        rows[last] = row(
-            Band::Plain,
-            vec![span(
-                1,
-                "No hooks for this build: the title's settings are not changed.",
-                Tone::Fixed,
-            )],
-        );
-    }
     rows.push(rule());
     let hints = if s.menu.edit.is_some() {
         "Left/Right choose   A/Enter set   B/Esc cancel"

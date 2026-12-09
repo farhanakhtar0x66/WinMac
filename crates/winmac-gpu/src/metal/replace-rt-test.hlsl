@@ -22,7 +22,7 @@ RaytracingAccelerationStructure scene : register(t248, space1);
 RWByteAddressBuffer rt_pool : register(u254, space1);
 RWByteAddressBuffer rt_instances0 : register(u248, space1);
 #define RT_NONE 4294967295u
-// As in the replacements (6d7fe7745ab9c6d8.compute.hlsl).
+// As in a tracing replacement.
 uint rt_triangle(uint copy, uint geometry, uint primitive)
 {
     if (copy == RT_NONE)

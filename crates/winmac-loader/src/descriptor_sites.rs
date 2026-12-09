@@ -3,7 +3,7 @@
 //! (`WINMAC_HEAP_REPORTS`, read in `winmac-gpu`'s `descriptor::reports`;
 //! off unless asked for).
 //!
-//! What the title does (the title 1.0.2.1, b99f876b...): each
+//! What the title does (the supported build): each
 //! draw's and each dispatch's descriptor tables are taken from its frame
 //! allocator, whose memory is the placed shader-visible view heap, and
 //! filled by two functions, +0x4d9efd0 (graphics) and +0x4eec8e0 (compute),

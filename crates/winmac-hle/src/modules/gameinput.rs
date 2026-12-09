@@ -295,48 +295,6 @@ fn scroll_pulse(scroll_y: f64, pending: &mut u32, last: &mut u32) -> u32 {
     out
 }
 
-/// Pressure to trigger (`WINMAC_TRACKPAD_CURVE=<min>,<full>,<gamma>`, default `0.05,0.4,1`; original Mac work): a
-/// click's Force Touch pressure `p` (0..1) gives `min + (1 - min) * (p / full)^gamma`, so the lightest click is
-/// `min` of the trigger and pressure `full` or more is all of it; a force click (stage 2) is all of it. The default
-/// `full` and `min`: picked on the settings menu's Controls page in a drive (9 Dec 2026); at `full` 1.0
-/// a full trigger took a very hard press.
-#[cfg(any(windows, test))]
-#[derive(Clone, Copy, Debug, PartialEq)]
-struct PressureCurve {
-    min: f32,
-    full: f32,
-    gamma: f32,
-}
-
-#[cfg(any(windows, test))]
-impl Default for PressureCurve {
-    fn default() -> Self {
-        PressureCurve { min: 0.05, full: 0.40, gamma: 1.0 }
-    }
-}
-
-#[cfg(any(windows, test))]
-impl PressureCurve {
-    fn parse(text: &str) -> Option<PressureCurve> {
-        let mut parts = text.split(',').map(|p| p.trim().parse::<f32>().ok());
-        let d = PressureCurve::default();
-        let min = parts.next().flatten().unwrap_or(d.min);
-        let full = parts.next().flatten().unwrap_or(d.full);
-        let gamma = parts.next().flatten().unwrap_or(d.gamma);
-        let ok = |v: f32| v.is_finite();
-        (ok(min) && ok(full) && ok(gamma) && (0.0..=1.0).contains(&min) && full > 0.01 && full <= 1.0 && gamma > 0.05 && gamma <= 8.0)
-            .then_some(PressureCurve { min, full, gamma })
-    }
-
-    fn trigger(&self, pressure: f64, stage: u32) -> f32 {
-        if stage >= 2 {
-            return 1.0;
-        }
-        let p = (pressure as f32 / self.full).clamp(0.0, 1.0);
-        (self.min + (1.0 - self.min) * p.powf(self.gamma)).clamp(0.0, 1.0)
-    }
-}
-
 /// A gamepad reading: triggers 0 to 1, sticks -1 to 1 (up positive).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -897,26 +855,13 @@ impl State {
     /// The keyboard's stand-in pad: the PC layout (`WINMAC_KEYMAP=pc`) for the host's keys, with its steering
     /// ramp, and the old table for the scripted keys among them (`script_keys`), so run scripts mean what they did.
     fn keyboard_pad(&mut self, keys: &[KeyState], script_keys: &[u8], now: u64) -> PadState {
-        // W / S at the wheel (`controls::keyboard_driving`): the driver's seat of a car, bike or boat.
-        #[cfg(any(windows, test))]
-        let wheel = controls::keyboard_driving() && crate::vehicle_seat::seat() == crate::vehicle_seat::Seat::Driver;
-        #[cfg(not(any(windows, test)))]
-        let wheel = false;
-        self.keyboard_pad_as(keys, script_keys, now, pc_keymap_enabled(), wheel)
+        self.keyboard_pad_as(keys, script_keys, now, pc_keymap_enabled())
     }
 
-    fn keyboard_pad_as(&mut self, keys: &[KeyState], script_keys: &[u8], now: u64, pc: bool, wheel: bool) -> PadState {
+    fn keyboard_pad_as(&mut self, keys: &[KeyState], script_keys: &[u8], now: u64, pc: bool) -> PadState {
         let (scripted, host): (Vec<KeyState>, Vec<KeyState>) =
             keys.iter().partition(|k| script_keys.contains(&k.virtual_key));
         let mut kb = fallback_with(&host, pc);
-        if wheel {
-            // Move up / down are gas / brake (full presses, the mouse's
-            // pressure triggers still add), Shift / Ctrl lean (the left stick up / down).
-            let held = |vk: u8| f32::from(u8::from(host.iter().any(|k| k.virtual_key == vk)));
-            kb.right_trigger = kb.right_trigger.max(held(b'W'));
-            kb.left_trigger = kb.left_trigger.max(held(b'S'));
-            kb.left_y = held(0xA0).max(held(0xA1)) - held(0xA2);
-        }
         if !pc {
             return if scripted.is_empty() { kb } else { merge_pad(kb, fallback(&scripted)) };
         }
@@ -1645,143 +1590,10 @@ mod host {
         }
     }
 
-    /// The trackpad's pressure throttle (`WINMAC_TRACKPAD_PRESSURE`, original Mac work; the bridge's half is in
-    /// `tools/macos/metal-bridge.sh`, `install_mouse_monitor_main`): while the player drives (`vehicle_seat`, the
-    /// driver's or pilot's seat), a click's Force Touch pressure sets how far its trigger is pressed, through
-    /// [`PressureCurve`]: the left button (RT, the throttle) and the two-finger click (the right button, LT, the
-    /// brake) when macOS sends pressure for it. With `WINMAC_TRACKPAD_DOUBLE_BRAKE` (on with the pressure unless
-    /// `0`): a one-finger click that starts within `WINMAC_TRACKPAD_DOUBLE_MS` (default 350) of the last one's
-    /// release, a double click held, is the brake (LT) instead, with the same curve. On foot, in a passenger seat,
-    /// with a plain mouse (its click has no pressure device) or on a build whose seat is not known, a click is a
-    /// full press as before. `WINMAC_TRACKPAD_PRESSURE=always` drops the driving condition.
-    /// Each press is logged (`trackpad press`), and while one is held a line every 100 ms that its trigger
-    /// moved (`trackpad pressure`), so a drive can be read afterwards.
-    #[derive(Default)]
-    struct Pressure {
-        /// The press held now: when it started (poll clock), and whether it is the brake (a double click).
-        since: Option<Instant>,
-        brake: bool,
-        /// The last left-button release, for the double click.
-        left_up: Option<Instant>,
-        left_was: bool,
-        // This press's figures, for its log line.
-        peak_pressure: f64,
-        peak_trigger: f32,
-        peak_stage: u32,
-        events: bool,
-        device: bool,
-        driving: bool,
-        last_log: Option<Instant>,
-        last_logged: f32,
-        presses: u64,
-    }
-
-    use super::controls::{double_brake_ms, pressure_curve, pressure_mode};
-
-    /// A press waits this long for its first pressure event before it counts as a full press (a pressure device
-    /// that sent none).
-    const PRESSURE_WAIT: Duration = Duration::from_millis(150);
-
-    impl Pressure {
-        /// The triggers `(right, left)` for the buttons `buttons` (bit 0 left, 1 right) of a poll.
-        fn triggers(&mut self, m: &winmac_gpu::MetalMouse) -> (f32, f32) {
-            let left = m.buttons & 1 != 0;
-            let right = m.buttons & 2 != 0;
-            let now = Instant::now();
-            let mode = pressure_mode();
-            // The double click: a left press that starts soon after the last left release.
-            let left_starts = left && !self.left_was;
-            if self.left_was && !left {
-                self.left_up = Some(now);
-            }
-            self.left_was = left;
-            if mode == 0 {
-                return (f32::from(u8::from(left)), f32::from(u8::from(right)));
-            }
-            if !left && !right {
-                self.end(now);
-                return (0.0, 0.0);
-            }
-            let driving = mode == 2
-                || matches!(
-                    crate::vehicle_seat::seat(),
-                    crate::vehicle_seat::Seat::Driver | crate::vehicle_seat::Seat::AircraftPilot
-                );
-            if self.since.is_none() {
-                let ms = double_brake_ms();
-                self.brake = left_starts
-                    && !right
-                    && driving
-                    && ms != 0
-                    && self.left_up.is_some_and(|up| now.duration_since(up) <= Duration::from_millis(ms));
-                self.since = Some(now);
-                self.peak_pressure = 0.0;
-                self.peak_trigger = 0.0;
-                self.peak_stage = 0;
-                self.events = false;
-                self.device = m.pressure_device;
-                self.driving = driving;
-                self.last_log = None;
-                self.last_logged = -1.0;
-                self.presses += 1;
-            }
-            let since = self.since.unwrap_or(now);
-            let curve = pressure_curve();
-            let value = if !driving || !m.pressure_device {
-                1.0
-            } else if let Some((pressure, stage)) = m.pressure {
-                self.events = true;
-                self.peak_pressure = self.peak_pressure.max(pressure);
-                self.peak_stage = self.peak_stage.max(stage);
-                curve.trigger(pressure, stage)
-            } else if now.duration_since(since) < PRESSURE_WAIT {
-                curve.min
-            } else {
-                1.0
-            };
-            self.peak_trigger = self.peak_trigger.max(value);
-            if self.device
-                && driving
-                && (value - self.last_logged).abs() >= 0.02
-                && self.last_log.is_none_or(|at| now.duration_since(at) >= Duration::from_millis(100))
-            {
-                tracing::info!(
-                    press = self.presses,
-                    ms = now.duration_since(since).as_millis() as u64,
-                    pressure = m.pressure.map(|(p, _)| (p * 1000.0).round() / 1000.0),
-                    stage = m.pressure.map(|(_, s)| s),
-                    trigger = (value * 1000.0).round() / 1000.0,
-                    brake = self.brake || (right && !left),
-                    "trackpad pressure"
-                );
-                self.last_log = Some(now);
-                self.last_logged = value;
-            }
-            if self.brake {
-                (0.0, value)
-            } else {
-                (if left { value } else { 0.0 }, if right { value } else { 0.0 })
-            }
-        }
-
-        fn end(&mut self, now: Instant) {
-            let Some(since) = self.since.take() else {
-                return;
-            };
-            tracing::info!(
-                press = self.presses,
-                ms = now.duration_since(since).as_millis() as u64,
-                brake = self.brake,
-                driving = self.driving,
-                pressure_device = self.device,
-                pressure_events = self.events,
-                peak_pressure = (self.peak_pressure * 1000.0).round() / 1000.0,
-                peak_stage = self.peak_stage,
-                peak_trigger = (self.peak_trigger * 1000.0).round() / 1000.0,
-                "trackpad press"
-            );
-            self.brake = false;
-        }
+    /// The triggers `(right, left)` of a poll's buttons: the left button (bit 0) is RT, the right button (bit 1)
+    /// LT, each a full press.
+    fn mouse_triggers(m: &winmac_gpu::MetalMouse) -> (f32, f32) {
+        (f32::from(u8::from(m.buttons & 1 != 0)), f32::from(u8::from(m.buttons & 2 != 0)))
     }
 
     #[derive(Default)]
@@ -1796,7 +1608,6 @@ mod host {
         vx: f64,
         vy: f64,
         last_poll: Option<Instant>,
-        pressure: Pressure,
         was_captured: bool,
     }
 
@@ -1892,7 +1703,6 @@ mod host {
                     self.wheel = 0;
                     self.last_wheel = 0;
                     self.reset_velocity();
-                    let _ = self.pressure.triggers(&winmac_gpu::MetalMouse::default());
                     return PadState::default();
                 }
                 let (right_x, right_y) = self.step_velocity(m.dx, m.dy);
@@ -1900,7 +1710,7 @@ mod host {
                 if m.buttons & 4 != 0 {
                     btns |= RIGHT_STICK; // MMB -> R3 (look behind / zoom)
                 }
-                let (right_trigger, left_trigger) = self.pressure.triggers(&m);
+                let (right_trigger, left_trigger) = mouse_triggers(&m);
                 return PadState {
                     buttons: btns,
                     right_trigger, // LMB -> RT
@@ -3029,42 +2839,13 @@ mod tests {
         let mut state = hub.state();
         // Tab and C held by the host: LB and crouch (L3) in the PC layout; scripted Tab is View, scripted C the
         // right trigger, as run scripts have them.
-        let host_only = state.keyboard_pad_as(&[key(0x09), key(b'C')], &[], 1, true, false);
+        let host_only = state.keyboard_pad_as(&[key(0x09), key(b'C')], &[], 1, true);
         assert_eq!(host_only.buttons, LEFT_SHOULDER | LEFT_STICK);
         assert_eq!(host_only.right_trigger, 0.0);
-        let scripted = state.keyboard_pad_as(&[key(0x09), key(b'C')], &[0x09, b'C'], 2, true, false);
+        let scripted = state.keyboard_pad_as(&[key(0x09), key(b'C')], &[0x09, b'C'], 2, true);
         assert_eq!(scripted.buttons, VIEW);
         assert_eq!(scripted.right_trigger, 1.0);
         // Without the PC layout every key is on the old table.
-        assert_eq!(state.keyboard_pad_as(&[key(0x09)], &[], 3, false, false).buttons, VIEW);
-        // At the wheel W and S are the triggers, not the stick; a scripted W stays the stick.
-        let wheel = state.keyboard_pad_as(&[key(b'W'), key(0xA0)], &[], 4, true, true);
-        assert_eq!((wheel.right_trigger, wheel.left_trigger, wheel.left_y), (1.0, 0.0, 1.0));
-        let wheel = state.keyboard_pad_as(&[key(b'S')], &[], 5, true, true);
-        assert_eq!((wheel.right_trigger, wheel.left_trigger, wheel.left_y), (0.0, 1.0, 0.0));
-        let scripted_w = state.keyboard_pad_as(&[key(b'W')], &[b'W'], 6, true, true);
-        assert_eq!((scripted_w.right_trigger, scripted_w.left_y), (0.0, 1.0));
-    }
-
-    #[test]
-    fn pressure_curve_maps_click_pressure_to_the_trigger() {
-        let c = PressureCurve::default();
-        assert!((c.trigger(0.0, 1) - 0.05).abs() < 1e-6, "the lightest click is the minimum");
-        assert!((c.trigger(0.2, 1) - 0.525).abs() < 1e-5, "half the way to a full press at 0.4");
-        assert_eq!(c.trigger(0.4, 1), 1.0);
-        assert_eq!(c.trigger(1.0, 1), 1.0);
-        assert_eq!(c.trigger(0.1, 2), 1.0, "a force click is a full press");
-        let c = PressureCurve::parse("0.2, 0.8, 2").unwrap();
-        assert_eq!(c, PressureCurve { min: 0.2, full: 0.8, gamma: 2.0 });
-        assert_eq!(c.trigger(0.9, 1), 1.0, "past `full` is a full press");
-        assert!((c.trigger(0.4, 1) - 0.4).abs() < 1e-6);
-        assert_eq!(PressureCurve::parse("0.1"), Some(PressureCurve { min: 0.1, ..PressureCurve::default() }));
-        // The menu's values over the environment's.
-        controls::set(winmac_game::settings::Control::PressureFull, Some(0.5));
-        assert!((controls::pressure_curve().full - 0.5).abs() < 1e-6);
-        controls::set(winmac_game::settings::Control::PressureFull, None);
-        assert!((controls::pressure_curve().full - 0.40).abs() < 1e-6);
-        assert_eq!(PressureCurve::parse("2,1,1"), None);
-        assert_eq!(PressureCurve::parse("0.1,0,1"), None);
+        assert_eq!(state.keyboard_pad_as(&[key(0x09)], &[], 3, false).buttons, VIEW);
     }
 }

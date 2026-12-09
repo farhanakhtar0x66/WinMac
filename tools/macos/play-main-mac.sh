@@ -52,11 +52,9 @@ d WINMAC_VIEW_INLINE all
 d WINMAC_HALVES_LDS_ROUNDS 1;     d WINMAC_PLACED_AT_ONCE keep
 d WINMAC_INPUT_LATCH 1;           d WINMAC_INPUT_REFOCUS 1
 # PC keyboard and mouse controls: click the window to capture the mouse for the camera, left / right click are the
-# triggers, F8 or Option+Esc gives the cursor back; on a Force Touch trackpad the click's pressure sets throttle and
-# brake; W / S are throttle and brake while driving. The settings menu's Controls page (F10) changes them in play.
-# WINMAC_KEYMAP=legacy, WINMAC_TRACKPAD_PRESSURE=0, WINMAC_KEYBOARD_DRIVING=0 turn each off.
-d WINMAC_KEYMAP pc;              d WINMAC_TRACKPAD_PRESSURE 1
-d WINMAC_KEYBOARD_DRIVING 1
+# triggers, F8 or Option+Esc gives the cursor back. The settings menu's Controls page (F10) sets the mouse speed.
+# WINMAC_KEYMAP=legacy turns the PC layout off.
+d WINMAC_KEYMAP pc
 d WINMAC_INPUT_WATCH 1;           d WINMAC_STICK_DEADZONE 0.15
 d WINMAC_TIME_STEP_MAX 0.25;     d WINMAC_DESCRIPTOR_AS_DATA 1
 d WINMAC_PAD_REARM 1;            d WINMAC_PAD_RUMBLE 0
@@ -66,7 +64,6 @@ d WINMAC_VETTED_PAGES 1;         d WINMAC_WATCH_RUNS 1
 d WINMAC_KEYS 20:Enter,30:Enter,40:Enter
 # Series S profile (--console series-s): show the world's plane, with the subtitles drawn over it.
 case " $* " in *series-s*) d WINMAC_PRESENT_PLANE 0; d WINMAC_PRESENT_COMPOSITE 1;; esac
-# Faster, lower resolution: WINMAC_OUTPUT=1920x1080
 # Native Metal (WINMAC_GPU=metal). On Macs with 32 GB or less: empty Metal heaps go back once the device holds more
 # than 45% of the Mac's memory, and memory is logged every 5 s.
 if [ "${WINMAC_GPU:-}" = metal ]; then

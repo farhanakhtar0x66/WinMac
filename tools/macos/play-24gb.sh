@@ -1,6 +1,6 @@
 #!/bin/sh
 # Starts the title on a 24 GB Mac with the settings the published 24 GB numbers
-# were measured with (prison cell, Mac mini M5 Pro 24 GB, Series X 1.0.2.1:
+# were measured with (prison cell, Mac mini M5 Pro 24 GB, Series X profile:
 # 163-164 ms a frame, ~6.1 fps). Everything play-main-mac.sh sets, plus the
 # memory and output settings below. Any switch you set yourself wins.
 #
@@ -40,8 +40,6 @@ d WINMAC_GPU_BUDGET_MB 4500
 # out while the BVH builder is held back. Prison cell: 193 ms without, 178 ms
 # with. WINMAC_RAY_SKIP=0 puts it back.
 d WINMAC_RAY_SKIP 1
-# 1080p output at half render scale: 3840x2160 ran 24 GB out of memory.
-d WINMAC_OUTPUT 1920x1080;         d WINMAC_RENDER_SCALE 0.5
 d WINMAC_CENSUS_BATCH 1
 if [ "$mode" = warmup ]; then
     # The same translation switches as the run, so the cache keys match:

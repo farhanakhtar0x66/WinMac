@@ -16,9 +16,6 @@ pub mod modules;
 mod registry;
 pub mod runtime;
 pub mod settings;
-mod stream_watch;
-// The player's seat (driving or not) for the trackpad's pressure throttle.
-pub mod vehicle_seat;
 
 pub use host::HostPolicy;
 pub use registry::{HleExport, HleModule, registry};

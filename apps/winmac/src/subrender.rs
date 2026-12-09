@@ -647,11 +647,12 @@ fn asked(most: usize) -> Option<usize> {
 /// for. Call before any other hook is placed (a detour's moved
 /// instructions would keep an address this aims elsewhere) and before the
 /// title runs.
-pub fn recording_threads(blake3_hex: &str, base: usize) {
-    let Some(s) = winmac_game::subrender::subrender(blake3_hex) else {
-        tracing::warn!("hook: none for this build (recording threads); the title keeps its {BUILT}");
+pub fn recording_threads(base: usize) {
+    let s = winmac_game::subrender::subrender();
+    if let Err(e) = table_matches(s, base) {
+        tracing::warn!("recording threads: the image is not the code the table names ({e}); the title keeps its {BUILT}");
         return;
-    };
+    }
     // Eight at most: a recording thread's context takes a bit of a byte.
     let Some(threads) = asked((BUILT + s.added.len().min(winmac_loader::MAX_ADDED)).min(8)) else { return };
     let added = &s.added[..threads - BUILT];
@@ -667,7 +668,7 @@ pub fn recording_threads(blake3_hex: &str, base: usize) {
         .iter()
         .map(|t| winmac_loader::Moved { rva: t.rva as u32, len: t.len as u32, room: room(t, highest) as u32, sites: t.sites, extra: t.extra, fields: t.fields })
         .collect();
-    // SAFETY: the table is for this exact image (its hash), mapped at
+    // SAFETY: the image matches the table (`table_matches`), mapped at
     // `base`; no title code has run and no hook is placed.
     let homes = match unsafe { winmac_loader::move_data(base, &moved) } {
         Ok(homes) => homes,
@@ -694,11 +695,34 @@ pub fn recording_threads(blake3_hex: &str, base: usize) {
     }
 }
 
+/// Whether the image at `base` is the code the table names: every byte any
+/// step would patch or replace is compared before the first step changes
+/// anything, so another executable is left as it is.
+fn table_matches(s: &winmac_game::subrender::Subrender, base: usize) -> Result<(), String> {
+    use winmac_game::subrender::Site;
+    let mut sites: Vec<&Site> = vec![&s.count, &s.index_store, &s.tag_index, &s.async_compute, &s.context_slots];
+    sites.extend(s.rank_bounds.iter());
+    sites.extend(s.track_slots.iter());
+    sites.extend(s.shadow_views.iter());
+    sites.extend([&s.async_queue.alloc, &s.async_queue.free, &s.particles.alloc, &s.particles.free]);
+    sites.extend(s.grown.iter().map(|(site, _)| site));
+    let mut calls = vec![(s.async_queue.construct.rva, &s.async_queue.construct.bytes[..]), (s.track_made.rva, &s.track_made.bytes[..])];
+    calls.extend(s.built.iter().map(|b| (b.call.rva, &b.call.bytes[..])));
+    let checks = sites.iter().map(|site| (site.rva, site.old)).chain(calls);
+    for (rva, old) in checks {
+        // SAFETY: the image is mapped at `base`; bytes are only read.
+        if unsafe { std::slice::from_raw_parts((base + rva) as *const u8, old.len()) } != old {
+            return Err(format!("title+{rva:#x} differs"));
+        }
+    }
+    Ok(())
+}
+
 /// Steps 3 to 5, the count last: with any of them missing the title keeps
 /// its five threads.
 fn place(s: &'static Subrender, base: usize, tls: u32, threads: usize) -> Result<usize, String> {
-    // SAFETY (every call below): the table is for this exact image (its
-    // hash), mapped at `base`; each patch compares the bytes it replaces,
+    // SAFETY (every call below): the image matches the table
+    // (`table_matches`), mapped at `base`; each patch compares the bytes it replaces,
     // each detour decodes the function it is placed in, and no title code
     // runs yet.
     let patch = |what: &str, rva: usize, old: &[u8], new: &[u8]| unsafe {

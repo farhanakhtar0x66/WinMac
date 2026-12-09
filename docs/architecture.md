@@ -42,7 +42,7 @@ title's), so a run finds them under the names it gives them itself.
 | `winmac-shader` | Xbox shader containers → host shaders |
 | `winmac-formats` | the GPU's texture layouts (sizes, tiling, detiling), BCPack, audio codecs |
 | `winmac-pipeline` | converter trait, content-addressed cache |
-| `winmac-game` | The title-specific formats, build identities, hooks |
+| `winmac-game` | Build identities, hooks and formats |
 | `apps/winmac` | command-line front end |
 | `xtask` | asset-policy check, git hooks |
 | `tests/fixtures/hle-probe` | a stand-in "title" (our own code) for loader tests |
@@ -103,5 +103,5 @@ to the per-lane load or choice that gives each lane its own (a mask's
 `v_cndmask_b32`, or an if/else whose arms each set it: traced on the paths
 the lanes take, from structurisation), and accessed with a non-uniform heap
 index in one pass. `winmac translate`
-runs every shader it finds (containers, SGD5 files) through these and
+runs every shader it finds (containers and the title's shader databases) through these and
 lists what they cannot handle yet.

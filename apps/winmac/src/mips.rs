@@ -2653,13 +2653,10 @@ const LOADED_BUILT: bool = false;
 /// ramp's two call sites); until [`LOADED_BUILT`] it is stage 1 and says
 /// so. Call before the title runs.
 ///
-/// The title's own functions stand behind a switch, so a build with no table,
-/// or an image whose entries are not the code the table names, is said and
-/// leaves the title as it is.
-pub fn install(blake3_hex: &str, base: usize, stage: u32) -> Result<(), String> {
-    let Some(m) = winmac_game::mips::mips(blake3_hex) else {
-        return Err("no table of mip streaming's functions for this build (mips)".into());
-    };
+/// The title's own functions stand behind a switch, so an image whose
+/// entries are not the code the table names is said and left as it is.
+pub fn install(base: usize, stage: u32) -> Result<(), String> {
+    let m = winmac_game::mips::mips();
     let mut replacements: Vec<(&str, &Function, usize)> = vec![
         ("tex_mip_residency_update_q", &m.residency_update, residency_update as *const () as usize),
         ("tex_mip_release_levels_q", &m.release_levels, release_levels as *const () as usize),
@@ -2718,7 +2715,7 @@ pub fn install(blake3_hex: &str, base: usize, stage: u32) -> Result<(), String> 
     }
     let placed = replacements.len();
     for (name, f, hook) in replacements {
-        // SAFETY: the table is for this exact image (its hash), mapped at
+        // SAFETY: the image's entries match the table (compared above), mapped at
         // `base`, its entries compared above, and no title code runs yet.
         match unsafe { winmac_loader::replace(base + f.rva, f.entry, hook) } {
             Ok(()) => tracing::debug!("hook: {name} at title+{:#x} replaced (mips)", f.rva),

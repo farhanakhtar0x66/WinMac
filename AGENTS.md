@@ -73,14 +73,13 @@ To quit: the game's own menu, or close the window. If it hangs:
 | What | Default |
 |---|---|
 | Backend | Native Metal (`WINMAC_GPU=metal`), Series S console profile |
-| Output size | 1280x720 with `repro-native.sh`, 1920x1080 with `play-logged.sh`; the window fits the screen |
+| Output size | The game's own, from its saved settings; the window fits the screen |
 | Render size | The game's own (quality, 0.667 of the output a side), scaled up by MetalFX temporal |
 | Frame generation | On (macOS 26 or newer): MetalFX makes a frame between every two, with motion clean-up |
-| Frame-rate cap | The game's own (30) |
 | Lighting | Ray-traced lighting off (it needs replacement shaders, which WinMac does not ship): the game's translated shaders with the stand-in lighting |
 | Quality levels | The game's own for every setting |
 | Frame-rate counter | On |
-| Controls | PC keyboard and mouse; click the window to capture the mouse, F8 or Option+Esc releases it; Force Touch trackpad pressure is throttle and brake while driving; game pads work |
+| Controls | PC keyboard and mouse; click the window to capture the mouse, F8 or Option+Esc releases it; left / right click are the triggers; game pads work |
 | Memory | On Macs with 32 GB or less, Metal may hold 45 % of memory; use `WINMAC_SET=16gb` on a 16 GB Mac |
 
 ## Tuning
@@ -89,7 +88,6 @@ To quit: the game's own menu, or close the window. If it hangs:
   the Wine prefix: `target/wineprefix-play/drive_c/users/crossover/AppData/Local/winmac/data/<title id>/settings.ini`.
   You can also edit that file before a start; `docs/tuning.md` lists every key.
 - Any `WINMAC_*` variable put in front of a launcher wins over the launcher's default and over `settings.ini`.
-- More frames: `WINMAC_UPSCALER_MODE=performance`, or a lower resolution in F10 (takes effect at the next start).
 - Crashes are noted in `.../winmac/data/<title id>/crashes.log`; a `play-logged.sh` log has the rest.
 
 ## If you change the code

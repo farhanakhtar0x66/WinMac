@@ -1,4 +1,4 @@
-// A typed view read as the replacement shaders read one (shaders/replace/a1bf269d5b19f025.compute.hlsl,
+// A typed view read as the replacement shaders read one (a replacement in shaders/replace,
 // `list_load` and `list_store`): a handle typed RWBuffer<float4> whatever the view's format, a word taken as
 // the bits of x. Bound as replace-test.hlsl is. Thread i takes element i of the typed view at table 0 +0x0,
 // writes the bits of its x to dword i of table 0 +0x20's raw UAV, and stores the element with those bits
