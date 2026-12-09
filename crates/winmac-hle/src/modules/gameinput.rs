@@ -1815,6 +1815,10 @@ mod host {
     #[derive(Default)]
     pub(super) struct Host {
         empty_until: [Option<Instant>; PADS],
+        /// macOS port: packet numbers and last readings of native
+        /// GameController.framework pads (`WINMAC_NATIVE_PADS`).
+        native_packet: [u32; PADS],
+        native_last: [Option<PadState>; PADS],
         /// macOS port: `WINMAC_INPUT_REFOCUS`.
         refocus: super::mac::Refocus,
         /// macOS port: `WINMAC_INPUT_WATCH`.
@@ -1848,6 +1852,34 @@ mod host {
             if !*HOST_PADS.get_or_init(|| std::env::var("WINMAC_HOST_PADS").as_deref() != Ok("0")) {
                 return self.rearm.pad(slot, Some(None), now());
             }
+            // macOS port: native GameController.framework pads (DualShock 4,
+            // DualSense, Xbox over Bluetooth or USB) through the Metal bridge
+            // first: Wine's XInput lists none of them on macOS without an
+            // XInput-compatible HID bus. `WINMAC_NATIVE_PADS=0` turns it off.
+            static NATIVE_PADS: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            if *NATIVE_PADS.get_or_init(|| std::env::var("WINMAC_NATIVE_PADS").as_deref() != Ok("0"))
+                && let Some((buttons, lt, rt, lx, ly, rx, ry)) = winmac_gpu::metal_poll_gamepad(slot)
+            {
+                let dead = |v: f32| if v.abs() < 0.06 { 0.0 } else { v.clamp(-1.0, 1.0) };
+                let pad = PadState {
+                    buttons,
+                    left_trigger: lt.clamp(0.0, 1.0),
+                    right_trigger: rt.clamp(0.0, 1.0),
+                    left_x: dead(lx),
+                    left_y: dead(ly),
+                    right_x: dead(rx),
+                    right_y: dead(ry),
+                };
+                if self.native_last[slot] != Some(pad) {
+                    self.native_packet[slot] = self.native_packet[slot].wrapping_add(1);
+                    self.native_last[slot] = Some(pad);
+                }
+                let packet = self.native_packet[slot];
+                self.empty_until[slot] = None;
+                self.watch.pad(slot, Some((pad, packet)), now());
+                return self.rearm.pad(slot, Some(Some((pad, packet))), now());
+            }
+            self.native_last[slot] = None;
             if self.empty_until[slot].is_some_and(|until| Instant::now() < until) {
                 self.watch.pad(slot, None, now());
                 return self.rearm.pad(slot, Some(None), now());

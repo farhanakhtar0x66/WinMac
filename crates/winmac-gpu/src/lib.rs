@@ -317,6 +317,13 @@ pub struct MetalMouse {
     pub pressure_device: bool,
 }
 
+/// A native macOS GameController.framework pad (DualShock 4, DualSense, Xbox)
+/// at `slot`: `(buttons, lt, rt, lx, ly, rx, ry)`.
+#[cfg(windows)]
+pub fn metal_poll_gamepad(slot: usize) -> Option<(u32, f32, f32, f32, f32, f32, f32)> {
+    metal::metal()?.poll_gamepad(slot)
+}
+
 #[cfg(windows)]
 pub fn metal_poll_mouse() -> Option<MetalMouse> {
     // Said once each: why the mouse has no answer yet, and when it first has one.

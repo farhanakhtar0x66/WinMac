@@ -610,6 +610,15 @@ impl Metal {
 
     /// The mouse look's input since the last call (`bridge::PollMouseArgs`); `None` until the window's monitor
     /// is in.
+    /// A native macOS GameController.framework pad at `slot`, as
+    /// `(buttons, lt, rt, lx, ly, rx, ry)`; `None` when there is none.
+    pub(crate) fn poll_gamepad(&self, slot: usize) -> Option<(u32, f32, f32, f32, f32, f32, f32)> {
+        let mut a = bridge::PollGamepadArgs { slot: slot as u64, ..Default::default() };
+        // SAFETY: the entry's struct.
+        unsafe { self.bridge.call(Call::PollGamepad, &mut a) };
+        (a.connected != 0).then_some((a.buttons as u32, a.lt as f32, a.rt as f32, a.lx as f32, a.ly as f32, a.rx as f32, a.ry as f32))
+    }
+
     pub(crate) fn poll_mouse(&self) -> Option<bridge::PollMouseArgs> {
         let mut a = bridge::PollMouseArgs::default();
         // SAFETY: the entry's struct.
