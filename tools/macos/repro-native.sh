@@ -21,6 +21,9 @@ d WINMAC_METAL_MEMLOG 1
 # 1/15 s limit applies).
 d WINMAC_TIME_STEP_MAX ""
 d WINMAC_METAL_TEX_MIP_DROP 0
+# Keep converted shaders and compiled pipelines between launches (the bridge's IR cache and Metal binary
+# archive are off unless this names a folder): without it every start rebuilds ~3,300 pipelines at full CPU.
+d WINMAC_METAL_CACHE "$HOME/WinMac-cache/metal"
 cd "$REPO" || exit 1
 # WINMAC_CONSOLE=series-x plays the Series X profile (more memory and GPU load; not measured on 24 GB).
 exec bash tools/macos/play-main-mac.sh "$exe" --console "${WINMAC_CONSOLE:-series-s}" "$@"
