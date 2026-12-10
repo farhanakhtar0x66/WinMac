@@ -33,6 +33,7 @@ use crate::{HleModule, hle_export};
 pub mod capture;
 #[cfg(windows)]
 pub(crate) mod silent;
+pub(crate) mod steady;
 
 // The APU heap.
 
