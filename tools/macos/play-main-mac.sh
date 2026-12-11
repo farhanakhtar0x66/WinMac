@@ -103,7 +103,10 @@ if [ "${WINMAC_GPU:-}" = metal ]; then
   # run of shadows lying close together instead of one system call a shadow: in scenes with more than 10,000 shadows
   # the copy a shadow at a time took 65 of an 85 ms frame on the render thread (10-12 fps); with spans the frame stays
   # GPU-bound (47 ms, 20-21 fps on a 24 GB M5 Pro). 1 copies a shadow at a time, 0 turns it off.
-  d WINMAC_METAL_SHADOW_REFRESH spans
+  # "shown" (11 Dec 2026): as spans, for the shadows a heap slot still shows and no others; one no slot has shown for
+  # 256 frames is let go. The title makes one new shadow a frame and never views it again, so spans read ever more of
+  # them (13 to 16 ms a frame at 13,000 to 16,000 in a long session); shown reads about ten.
+  d WINMAC_METAL_SHADOW_REFRESH shown
   # Distant trees and buildings no longer pop in and out: the meshlet cull 4fb41636's indirect dispatch read a stale group
   # count when the passes that fill it were in the same command buffer, so the command buffer is committed in front of it
   # (WINMAC_DRAIN_BEFORE=<hash prefixes>[:cut], empty turns it off). ":cut" commits without waiting for the GPU (waiting

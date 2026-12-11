@@ -765,6 +765,7 @@ impl Metal {
             let (unmap_waits, unmap_wait_ms) = memory::take_unmap_waits();
             crate::descriptor::reports::log(frames);
             crate::texback::log(frames);
+            crate::descriptor::metal::shadow_log(frames);
             tracing::info!(
                 frame,
                 fps = format_args!("{:.2}", frames / seconds),
